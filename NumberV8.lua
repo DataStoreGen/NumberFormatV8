@@ -92,7 +92,7 @@ end
 
 function tab.short(x: number, canDecimal: number?): string
 	canDecimal = canDecimal or 2
-	if x < 1e3 then return tostring(tab.floor(x)) end
+	if x < 1e3 then return tostring(tab.floord(x, canDecimal)) end
 	local exp = math.floor(math.log10(x))
 	local index = math.floor(exp/3)
 	local man = tab.floord(x/10^(index*3), canDecimal)
@@ -183,6 +183,43 @@ function tab.modf(val1: number)
 	local int = tab.trunc(val1)
 	local frac = val1-int
 	return int, frac
+end
+
+function tab.lbencode(val: number)
+	if val == 0 then return 4e18 end
+	local exp = math.floor(math.log10(math.abs(val)))
+	local man = val / 10^exp
+	local sign = (man < 0) and 1 or 2
+	local val_enc = sign * 1e18
+	local exp_part = exp * 1e14
+	local man_part = math.log10(math.abs(man)) * 1e13
+	if sign == 2 then
+		val_enc += exp_part + man_part
+	elseif sign == 1 then
+		val_enc += exp_part + man_part
+		val_enc = 1e17 - val_enc
+	end
+	return val_enc
+end
+
+function tab.lbdecode(val: number)
+	if val == 4e18 then return 0 end
+	local sign = math.floor(val / 1e18)
+	local v = (sign == 1) and (1e18 - val) or (val - 2e18)
+	local exp = math.floor(v / 1e14)
+	local man = 10^((v % 1e14) / 1e13)
+	local res = man * 10^exp
+	if sign == 1 then res = -res end
+	return res
+end
+
+function tab.encodeData(val: number, oldData: number)
+	local new = val
+	if oldData then
+		local old = tab.lbdecode(oldData)
+		new = math.max(old, new)
+	end
+	return tab.lbencode(new)
 end
 
 return tab
